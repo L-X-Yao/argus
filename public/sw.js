@@ -7,6 +7,7 @@ const APP_SHELL = [
   '/manifest.json',
   '/images/icon-192.png',
   '/images/icon-512.png',
+  '/images/icon-maskable-512.png',
   '/images/logo.svg',
   '/lib/leaflet/leaflet.css',
   '/lib/leaflet/leaflet.js',

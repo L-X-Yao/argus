@@ -1,17 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Argus">
-  <defs>
-    <linearGradient id="bg" x1="0.08" y1="0" x2="0.92" y2="1">
-      <stop offset="0" stop-color="#60a5fa"/>
-      <stop offset="1" stop-color="#1d4ed8"/>
-    </linearGradient>
-    <radialGradient id="iris" cx="0.4" cy="0.35" r="0.75">
-      <stop offset="0" stop-color="#1e3a8a"/>
-      <stop offset="1" stop-color="#0b1220"/>
-    </radialGradient>
-  </defs>
-  <circle cx="256" cy="256" r="256" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="236" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="4"/>
-  <path d="M106 256C160 155 352 155 406 256C352 357 160 357 106 256Z" fill="#f8fafc"/>
-  <circle cx="256" cy="256" r="64" fill="url(#iris)"/>
-  <circle cx="276" cy="234" r="12" fill="#ffffff" fill-opacity="0.92"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="96" fill="#2563eb"/>
+  <g transform="translate(256 249) scale(1.08) translate(-256 -249)" fill="none" stroke-linecap="butt">
+    <path d="M120 420 L256 140 L392 420" stroke="#ffffff" stroke-width="54" stroke-linejoin="miter"/>
+    <path d="M166 340 L346 321" stroke="#ffffff" stroke-width="44"/>
+  </g>
 </svg>

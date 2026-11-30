@@ -1,13 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="Argus — Ground Control Station for ArduPilot">
   <defs>
-    <linearGradient id="bg" x1="0.08" y1="0" x2="0.92" y2="1">
-      <stop offset="0" stop-color="#60a5fa"/>
-      <stop offset="1" stop-color="#1d4ed8"/>
-    </linearGradient>
-    <radialGradient id="iris" cx="0.4" cy="0.35" r="0.75">
-      <stop offset="0" stop-color="#1e3a8a"/>
-      <stop offset="1" stop-color="#0b1220"/>
-    </radialGradient>
     <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
       <stop offset="0" stop-color="#3b82f6" stop-opacity="0.22"/>
       <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
@@ -16,11 +8,11 @@
   <rect width="1280" height="640" fill="#0b0f17"/>
   <circle cx="343.4" cy="320" r="300" fill="url(#glow)"/>
   <g transform="translate(199.42 176.00) scale(0.562500)">
-    <circle cx="256" cy="256" r="256" fill="url(#bg)"/>
-    <circle cx="256" cy="256" r="236" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="4"/>
-    <path d="M106 256C160 155 352 155 406 256C352 357 160 357 106 256Z" fill="#f8fafc"/>
-    <circle cx="256" cy="256" r="64" fill="url(#iris)"/>
-    <circle cx="276" cy="234" r="12" fill="#ffffff" fill-opacity="0.92"/>
+    <rect width="512" height="512" rx="96" fill="#2563eb"/>
+  <g transform="translate(256 249) scale(1.08) translate(-256 -249)" fill="none" stroke-linecap="butt">
+    <path d="M120 420 L256 140 L392 420" stroke="#ffffff" stroke-width="54" stroke-linejoin="miter"/>
+    <path d="M166 340 L346 321" stroke="#ffffff" stroke-width="44"/>
+  </g>
   </g>
   <g transform="translate(571.42 352)">
     <path transform="translate(0.00 0) scale(0.14800000 -0.14800000)" d="M10 0Q64 145 109.0 264.0Q154 383 197.5 487.5Q241 592 290 693H360Q396 617 429.5 539.5Q463 462 496.0 379.0Q529 296 564.5 202.5Q600 109 640 0H555Q537 50 520.0 95.5Q503 141 488 185H158Q142 141 125.0 95.5Q108 50 91 0ZM181 251H465Q446 301 428.0 348.0Q410 395 392.5 439.0Q375 483 357.5 524.5Q340 566 322 606Q305 566 287.5 524.5Q270 483 252.5 439.0Q235 395 217.0 348.0Q199 301 181 251Z" fill="#f8fafc"/>
