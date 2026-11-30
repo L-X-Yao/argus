@@ -125,6 +125,7 @@
   {app.drone.armed ? 'bg-destructive/8 border-b-2 border-destructive/60' : 'bg-card border-b-2 border-border'}"
 >
   <div class="flex items-center gap-2">
+    <img src="/images/logo.svg" alt="" class="h-5 w-5 max-sm:hidden" />
     <span class="text-sm font-bold text-primary tracking-wider max-sm:hidden">{t('app.name')}</span>
     <ConnectionForm bind:this={connForm} />
   </div>

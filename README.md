@@ -1,3 +1,5 @@
+<p align="center"><img src="public/images/logo.svg" alt="Argus logo" width="104"></p>
+
 # Argus
 
 [中文](README.zh.md) | **English**
