@@ -4,7 +4,7 @@
 
 [中文](README.zh.md) | **English**
 
-> Web-based ground control station for ArduPilot vehicles.
+> Web-based ground control station. ArduPilot today; PX4 and other flight controllers planned.
 
 [![CI](https://github.com/L-X-Yao/argus/actions/workflows/ci.yml/badge.svg)](https://github.com/L-X-Yao/argus/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/github/v/tag/L-X-Yao/argus?label=version&color=blue)
@@ -16,9 +16,9 @@
 
 ## What & Why
 
-Argus is a **web GCS** for ArduPilot: one browser interface on desktop, tablet and phone, in 10 languages. There is no hosted version: run the Python backend yourself, or install or unzip the Windows package (Python included), then open it in a browser.
+Argus is a **web GCS**: one browser interface on desktop, tablet and phone, in 10 languages. ArduPilot is wired end to end today; PX4 and other flight controllers are planned. There is no hosted version: run the Python backend yourself, or install or unzip the Windows package (Python included), then open it in a browser.
 
-> **Status**: ArduPilot is verified on ArduCopter SITL in CI and on a real flight controller on the bench, but Argus has not been through proper flight testing. [docs/VERIFICATION.md](docs/VERIFICATION.md) lists what has been tested and how, feature by feature. PX4 is not supported: a command for a PX4 vehicle is refused with an error.
+> **Status**: ArduPilot is verified on ArduCopter SITL in CI and on a real flight controller on the bench, but Argus has not been through proper flight testing. [docs/VERIFICATION.md](docs/VERIFICATION.md) lists what has been tested and how, feature by feature. ArduPilot is the only autopilot wired today; PX4 and other flight controllers are planned, and a command for them is refused with an error until then.
 >
 > **Development**: bug and security fixes, and new features, are taken up by the maintainer. See [Project Status](#project-status).
 
@@ -37,7 +37,7 @@ To fly real missions today, use QGroundControl or Mission Planner: both are flig
 | Category | Features |
 |---|---|
 | **Connections** | TCP / UDP / Serial / WebSerial (browser-direct USB, no backend needed for telemetry + basic control) |
-| **Protocols** | MAVLink v2, ArduPilot only (verified on SITL and on the bench, not flight-tested) |
+| **Protocols** | MAVLink v2; ArduPilot today, PX4 and other flight controllers planned (ArduPilot verified on SITL and on the bench, not flight-tested) |
 | **Vehicles** | Copter, Plane, VTOL, Rover, Sub |
 | **Map** | 8 tile sources (Amap, Google, OSM, Esri, CartoDB; Tianditu with a key of your own), each under [its own terms](#map-data) + 3D terrain (MapLibre GL) + offline mbtiles |
 | **Mission** | WP / Spline / Loiter / Survey grid / Crosshatch / Spiral / Orbit + terrain profile with clearance check |
@@ -337,11 +337,14 @@ Argus is under active development: bug and security fixes, and new features, are
 - AI assistant through MCP: reads the page, proposes missions, parameter changes, and return, hold or land, and the operator approves each
 - Audit log of every AI request and decision, with the client's name from its MCP handshake or request metadata
 
+**Planned**
+
+- PX4 and other flight controllers (multi-FC): the backend and WebSerial read `HEARTBEAT.autopilot` and refuse any autopilot but ArduPilot today; support is planned, not started
+
 **No longer planned**
 
 These were on the roadmap and will not be built here:
 
-- PX4 end-to-end support (the backend reads `HEARTBEAT.autopilot` and refuses PX4; the frontend holds a mode table only)
 - WebRTC video streaming (replace the ffmpeg proxy)
 - MQTT cloud relay for fleet management
 - MAVLink FTP for firmware upload and Lua script management

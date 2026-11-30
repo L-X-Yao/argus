@@ -317,7 +317,7 @@ Real FC here means the route was in use during a session with a real flight cont
 | macOS | macOS | Simulator | CI: unit and contract tests, then the app in a browser on macos-latest. No SITL there |
 | Desktop app (Tauri) | 桌面版（Tauri） | n/a | Removed 2026-11-27 with the unused `src-tauri` path; the Windows installer is the desktop distribution |
 | Firmware flashing | 固件刷写 | Real FC | Backend serial only. 2026-11-20 through the packaged Windows build on a real FC, disarmed: erase, program 1.29 MB, CRC verify, reboot and reconnect; the rebooted firmware reported the new git hash. A wrong-board .apj was refused before erasing earlier the same day |
-| PX4 | PX4 | n/a | Refused on connect, not implemented |
+| PX4 | PX4 | n/a | Refused on connect; multi-FC support is planned, not implemented |
 | White-label branding | 白标定制 | n/a | Code exists but is not wired in |
 
 ## Not verified yet, by risk / 未验证项（按风险排序）

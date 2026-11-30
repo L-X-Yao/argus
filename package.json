@@ -2,7 +2,7 @@
   "name": "argus-gcs",
   "private": true,
   "version": "3.16.10",
-  "description": "Web-based ground control station for ArduPilot vehicles",
+  "description": "Web-based ground control station. ArduPilot today; PX4 and other flight controllers planned",
   "author": "L-X-Yao",
   "license": "MIT",
   "repository": {

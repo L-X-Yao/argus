@@ -4,7 +4,7 @@
 
 **中文** | [English](README.md)
 
-> ArduPilot 无人机的 Web 地面站。
+> 浏览器里的多飞控地面站。当前支持 ArduPilot，PX4 及其他飞控规划中。
 
 [![CI](https://github.com/L-X-Yao/argus/actions/workflows/ci.yml/badge.svg)](https://github.com/L-X-Yao/argus/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/github/v/tag/L-X-Yao/argus?label=version&color=blue)
@@ -16,9 +16,9 @@
 
 ## 定位
 
-Argus 是面向 ArduPilot 的 **Web 地面站**：一个浏览器界面，支持桌面、平板和手机，内置 10 种语言。没有托管版本：自己运行 Python 后端，或安装、解压 Windows 发布包（已内置 Python），再用浏览器打开。
+Argus 是 **Web 地面站**：一个浏览器界面，支持桌面、平板和手机，内置 10 种语言。当前 ArduPilot 已端到端打通；PX4 及其他飞控在规划中。没有托管版本：自己运行 Python 后端，或安装、解压 Windows 发布包（已内置 Python），再用浏览器打开。
 
-> **当前状态**：ArduPilot 已通过 CI 中的 ArduCopter SITL 和真实飞控台架验证，尚未经过正式飞行测试。每项功能验证到什么程度，见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。不支持 PX4：发给 PX4 飞控的命令会被拒绝并报错。
+> **当前状态**：ArduPilot 已通过 CI 中的 ArduCopter SITL 和真实飞控台架验证，尚未经过正式飞行测试。每项功能验证到什么程度，见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。当前只接入了 ArduPilot；PX4 及其他飞控在规划中，在此之前发给它们的命令会被拒绝并报错。
 >
 > **开发状态**：缺陷修复、安全问题和新功能由维护者按需推进。见[项目状态](#项目状态)。
 
@@ -37,7 +37,7 @@ Argus 是面向 ArduPilot 的 **Web 地面站**：一个浏览器界面，支持
 | 分类 | 功能 |
 |---|---|
 | **连接** | TCP / UDP / Serial / WebSerial（浏览器直连 USB，遥测和基础控制无需后端） |
-| **协议** | MAVLink v2，仅 ArduPilot（已做 SITL 和台架验证，未正式试飞） |
+| **协议** | MAVLink v2；当前 ArduPilot，PX4 及其他飞控规划中（ArduPilot 已做 SITL 和台架验证，未正式试飞） |
 | **机型** | 多旋翼、固定翼、VTOL、地面车、水下潜航器 |
 | **地图** | 8 种图源（高德、Google、OSM、Esri、CartoDB；天地图需自备密钥），各自受[其服务条款](#地图数据)约束 + 3D 地形（MapLibre GL）+ 离线 mbtiles |
 | **航线** | 航点 / 曲线 / 盘旋 / 测绘网格 / 交叉 / 螺旋 / 环绕 + 地形剖面与净空检查 |
@@ -337,11 +337,14 @@ Argus 处于积极开发中：缺陷修复、安全问题和新功能由维护�
 - 经 MCP 的 AI 助手：读取页面，提议航线、参数修改，以及返航、悬停或降落，每项由操作员批准
 - 每次 AI 请求与决定的审计日志，带 MCP 握手或请求元数据中客户端自己的名称
 
+**计划中**
+
+- PX4 及其他飞控（多飞控）：后端和 WebSerial 读取 `HEARTBEAT.autopilot`，当前只接受 ArduPilot；支持在规划中，尚未开始
+
 **不再计划**
 
 以下各项曾列入路线图，本项目不会再实现：
 
-- PX4 端到端支持（后端读取 `HEARTBEAT.autopilot` 并拒绝 PX4；前端只有模式表）
 - WebRTC 视频流（替代 ffmpeg 代理）
 - MQTT 云端中继，用于编队管理
 - MAVLink FTP，用于固件上传和 Lua 脚本管理

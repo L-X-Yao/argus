@@ -1,7 +1,7 @@
 {
   "name": "Argus Ground Control Station",
   "short_name": "Argus",
-  "description": "Web-based ground control station for ArduPilot vehicles",
+  "description": "Web-based ground control station. ArduPilot today; PX4 and other flight controllers planned",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#09090b",
