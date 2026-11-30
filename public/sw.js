@@ -8,6 +8,7 @@ const APP_SHELL = [
   '/images/icon-192.png',
   '/images/icon-512.png',
   '/images/icon-maskable-512.png',
+  '/images/apple-touch-icon.png',
   '/images/logo.svg',
   '/lib/leaflet/leaflet.css',
   '/lib/leaflet/leaflet.js',
