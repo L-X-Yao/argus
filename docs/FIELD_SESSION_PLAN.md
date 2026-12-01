@@ -4,15 +4,15 @@ The next milestone is the first flight of Argus: a full ground calibration, then
 
 ## Goal
 
-Move v3.16.10 from bench-verified to verified in flight, and write the result back to [VERIFICATION.md](VERIFICATION.md). Fix and release v3.16.11 only if the session finds a software defect.
+Move v3.16.10 from bench-verified to verified in flight, and write the result back to [VERIFICATION.md](VERIFICATION.md). v3.16.11 releases the commits already merged into `main` after the field record is written; a software defect the session finds is fixed and added to it.
 
-## Baseline (2026-11-26)
+## Baseline (2026-12-01)
 
 | Item | Value |
 | --- | --- |
 | Release | v3.16.10, installed on the field computer |
 | Parameter pack | data-v2026.11.6 |
-| Code | `main` `8f287d6` (document commits after the release tag `3164a84`); no code change since the release |
+| Code | `main` `0abfe2a`, 16 commits after the release tag `3164a84`; the field computer runs v3.16.10, not `main`. The unreleased commits are the video and gimbal residuals, the Tauri cleanup, the brand, and the multi-FC wording |
 | Verified on hardware | arm, disarm and mode; parameters; mission round trip; log download; firmware flash; motor test; gyro and baro calibration; LOG_ERASE over the backend link |
 | Not verified | takeoff, RTL and mission start; accelerometer, compass and level calibration; LOG_ERASE and motor test over WebSerial; other vehicles; RTK, gimbal, camera and ADS-B |
 
@@ -21,10 +21,11 @@ Move v3.16.10 from bench-verified to verified in flight, and write the result ba
 ### P0 Preparation (no vehicle)
 
 1. Check the field computer: the Settings page shows 3.16.10, the parameter pack is data-v2026.11.6, and `logs/` is writable.
-2. Re-check the five calibration flows in the panel against the controller firmware in use.
-3. Prepare the field record sheet and the evidence list (tlog, screenshots, spotter notes). The filled record stays local; it never goes into the repository.
-4. Add the ground calibration steps and abort conditions to FLIGHT_TEST.
-5. Equipment: field computer, USB data cable, charged flight battery, level surface, an outdoor calibration spot away from steel.
+2. Work through the "Release check at v3.16.10" section of [FLIGHT_TEST.md](FLIGHT_TEST.md#release-check-at-v31610): version, parameter pack, aliases, offline descriptions, the gyro and baro runs, and the log list.
+3. Re-check the five calibration flows in the panel against the controller firmware in use.
+4. Prepare the field record sheet and the evidence list (tlog, screenshots, spotter notes). The filled record stays local; it never goes into the repository.
+5. Add the ground calibration steps and abort conditions to FLIGHT_TEST.
+6. Equipment: field computer, USB data cable, charged flight battery, level surface, an outdoor calibration spot away from steel.
 
 ### P1 Ground calibration (D-1; vehicle and site; no pilot)
 
@@ -43,8 +44,8 @@ Evidence: the tlog, the event log, screenshots and the spotter's notes. Keep boa
 
 | Result | Action |
 | --- | --- |
-| No software defect | Update the documents only (VERIFICATION, the README status wording, the project log); no release |
-| Software defect | Fix through the six-step flow: code review by argus-kimi, evidence audit by argus-glm, a fail-first test, the full gate, then v3.16.11 |
+| No software defect | Update the documents (VERIFICATION, the README status wording, the project log); then release v3.16.11 with the commits already merged into `main`; no new code |
+| Software defect | Fix through the six-step flow: code review by argus-kimi, evidence audit by argus-glm, a fail-first test, the full gate; v3.16.11 carries the fix and the already-merged commits |
 | Feature gap | Record it; a separate decision, not part of this batch |
 
 ### P4 Deferred items (not part of this batch)
