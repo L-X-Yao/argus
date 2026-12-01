@@ -12,7 +12,7 @@ Move v3.16.10 from bench-verified to verified in flight, and write the result ba
 | --- | --- |
 | Release | v3.16.10, installed on the field computer |
 | Parameter pack | data-v2026.11.6 |
-| Code | `main` `0abfe2a`, 16 commits after the release tag `3164a84`; the field computer runs v3.16.10, not `main`. The unreleased commits are the video and gimbal residuals, the Tauri cleanup, the brand, and the multi-FC wording |
+| Code | `main` at the code baseline `0abfe2a`, 16 commits after the release tag `3164a84`; later commits are docs-only. The field computer runs v3.16.10, not `main`. The unreleased commits are the video and gimbal residuals, the Tauri cleanup, the brand, and the multi-FC wording |
 | Verified on hardware | arm, disarm and mode; parameters; mission round trip; log download; firmware flash; motor test; gyro and baro calibration; LOG_ERASE over the backend link |
 | Not verified | takeoff, RTL and mission start; accelerometer, compass and level calibration; LOG_ERASE and motor test over WebSerial; other vehicles; RTK, gimbal, camera and ADS-B |
 
