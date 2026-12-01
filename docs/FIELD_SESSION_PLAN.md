@@ -1,6 +1,6 @@
 # Field validation plan, 2026-11-26
 
-The next milestone is the first flight of Argus: a full ground calibration, then takeoff, RTL and a short mission on a real vehicle. This plan covers the work around that session; the flight procedure itself, with the roles and the abort calls, is in [FLIGHT_TEST.md](FLIGHT_TEST.md).
+The next milestone is the first flight of Argus: a full ground calibration, then takeoff, RTL and a short mission on a real vehicle. This plan covers the work around that session; the flight procedure itself, with the roles and the abort calls, is in [FLIGHT_TEST.md](FLIGHT_TEST.md). The formal test plan, with test items and entry and exit criteria, is [FIELD_TEST_PLAN.zh.md](FIELD_TEST_PLAN.zh.md) (Chinese).
 
 ## Goal
 
