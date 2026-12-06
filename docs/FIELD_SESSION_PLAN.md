@@ -45,7 +45,7 @@ Evidence: the tlog, the event log, screenshots and the spotter's notes. Keep boa
 | Result | Action |
 | --- | --- |
 | No software defect | Update the documents (VERIFICATION, the README status wording, the project log); then release v3.16.11 with the commits already merged into `main`; no new code |
-| Software defect | Fix through the six-step flow: code review by argus-kimi, evidence audit by argus-glm, a fail-first test, the full gate; v3.16.11 carries the fix and the already-merged commits |
+| Software defect | Fix through the six-step flow: code review by argus-kimi, evidence audit by argus-step, a fail-first test, the full gate; v3.16.11 carries the fix and the already-merged commits |
 | Feature gap | Record it; a separate decision, not part of this batch |
 
 ### P4 Deferred items (not part of this batch)
@@ -64,7 +64,7 @@ Evidence: the tlog, the event log, screenshots and the spotter's notes. Keep boa
 | Maintainer | Date, site, aircraft and pilot; flight authority; approve the documents |
 | argus-ds (integrator) | P0, step guidance, log analysis, integration and release |
 | argus-kimi | Code review of a fix batch |
-| argus-glm | Evidence audit of the flight logs and the verification rows |
+| argus-step | Evidence audit of the flight logs and the verification rows |
 
 ## Inputs needed before P1
 
