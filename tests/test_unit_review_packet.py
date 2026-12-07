@@ -185,6 +185,8 @@ def test_fixed_findings_need_a_fail_first_commit(repo):
     assert verdict(repo, path, found) == 0
     found = findings_file(repo, [{**base, "fixed_evidence": "regression run 2026-12-07"}])
     assert verdict(repo, path, found) == 0
+    found = findings_file(repo, [{**base, "fail_first_commit": first, "fixed_evidence": True}])
+    assert verdict(repo, path, found) == 2
 
 
 def test_secret_like_content_refuses_the_packet(repo):
@@ -310,6 +312,24 @@ def test_file_verify_rejects_malformed_findings_and_truthy_evidence(repo):
     bad = repo / "bad-json.json"
     bad.write_text("{", encoding="utf-8")
     assert main(["verify", "--packet", str(bad), "--verdict", str(verdict_path)]) == 1
+    binary = repo / "bad.bin"
+    binary.write_bytes(b"\xff\xfe\x00")
+    assert main(["verify", "--packet", str(binary), "--verdict", str(verdict_path)]) == 1
+    listjson = repo / "list.json"
+    listjson.write_text("[]", encoding="utf-8")
+    assert main(["verify", "--packet", str(listjson), "--verdict", str(verdict_path)]) == 1
+    data["findings"] = [
+        {
+            "id": "M1",
+            "tier": "must_fix",
+            "severity": "high",
+            "file": "",
+            "line": 0,
+            "status": "open",
+        }
+    ]
+    verdict_path.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["verify", "--packet", str(path), "--verdict", str(verdict_path)]) == 1
 
 
 def test_verify_head_rejects_a_swapped_verdict(repo):
@@ -331,3 +351,23 @@ def test_verify_head_rejects_a_swapped_verdict(repo):
         encoding="utf-8",
     )
     assert verify_head(repo, "main", head_a)[0] is False
+
+
+def test_findings_must_be_a_list(repo):
+    commit(repo, "fix: a thing", "src/a.py", "x = 1\n")
+    _, path = packet(repo)
+    raw = repo.parent / "findings.json"
+    raw.write_text(json.dumps({"findings": {}}), encoding="utf-8")
+    assert verdict(repo, path, raw) == 2
+
+
+def test_verify_head_rejects_malformed_findings(repo):
+    head = commit(repo, "fix: a thing", "src/a.py", "x = 1\n")
+    _, path = packet(repo)
+    found = findings_file(repo)
+    assert verdict(repo, path, found) == 0
+    verdict_path = next((repo / ".git" / "review" / "verdicts").rglob("*.json"))
+    data = json.loads(verdict_path.read_text(encoding="utf-8"))
+    data["findings"] = [{"status": "open", "tier": "must-fix"}]
+    verdict_path.write_text(json.dumps(data), encoding="utf-8")
+    assert verify_head(repo, "main", head)[0] is False
