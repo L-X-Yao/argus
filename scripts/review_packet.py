@@ -106,6 +106,13 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def packet_hash(packet: dict) -> str:
+    # The packet carries its own hash; the hash covers the canonical JSON
+    # without that field, so tampering with any other field is visible.
+    body = {key: value for key, value in packet.items() if key != "packet_hash"}
+    return sha256(canonical_json(body))
+
+
 def file_sha(path: Path) -> str:
     return sha256(path.read_bytes())
 
@@ -156,9 +163,7 @@ def scan_text(text: str, label: str) -> list[str]:
     return hits
 
 
-def scan_packet_inputs(
-    repo: Path, merge_base: str, provisional: bool, test_log: Path | None
-) -> list[str]:
+def scan_packet_inputs(repo: Path, merge_base: str, provisional: bool, test_log: Path | None) -> list[str]:
     hits = scan_text(
         git(repo, "diff", "--text", "--no-color", "--unified=0", merge_base + "..HEAD"),
         "diff",
@@ -262,9 +267,7 @@ def make_packet(args) -> tuple[dict, Path, str]:
 
     hits = scan_packet_inputs(repo, merge_base, dirty, Path(args.test_log) if args.test_log else None)
     if hits:
-        raise ReviewError(
-            "refusing to write the packet; secret-like content: " + "; ".join(hits[:10])
-        )
+        raise ReviewError("refusing to write the packet; secret-like content: " + "; ".join(hits[:10]))
 
     packet = {
         "schema": PACKET_SCHEMA,
@@ -293,12 +296,14 @@ def make_packet(args) -> tuple[dict, Path, str]:
         "tool_version": TOOL_VERSION,
     }
 
+    digest = packet_hash(packet)
+    packet["packet_hash"] = digest
     if args.out:
         out = Path(args.out).resolve()
     else:
         out = common_dir(repo) / "review" / "packets" / (safe_name(args.task_id) + ".json")
-    data = write_json(out, packet)
-    return packet, out, sha256(data)
+    write_json(out, packet)
+    return packet, out, digest
 
 
 def load_findings(path: str | Path) -> tuple[list[dict], int, int]:
@@ -333,17 +338,14 @@ def validate_findings(repo: Path, findings: list[dict], verdict: str) -> None:
             raise ReviewError("finding %s needs file:line or evidence" % finding["id"])
         if finding["status"] == "fixed":
             commit = finding.get("fail_first_commit")
-            if not commit:
-                raise ReviewError("finding %s: fixed needs fail_first_commit" % finding["id"])
-            exists = _run(repo, "cat-file", "-e", str(commit) + "^{commit}", check=False)
-            if exists.returncode != 0:
-                raise ReviewError("finding %s: fail_first_commit %s not in this repo" % (finding["id"], commit))
+            if not commit and not finding.get("fixed_evidence"):
+                raise ReviewError("finding %s: fixed needs fail_first_commit or fixed_evidence" % finding["id"])
+            if commit:
+                exists = _run(repo, "cat-file", "-e", str(commit) + "^{commit}", check=False)
+                if exists.returncode != 0:
+                    raise ReviewError("finding %s: fail_first_commit %s not in this repo" % (finding["id"], commit))
     if verdict == "PASS":
-        open_blockers = [
-            f["id"]
-            for f in findings
-            if f["status"] == "open" and f["tier"] in ("blocker", "must_fix")
-        ]
+        open_blockers = [f["id"] for f in findings if f["status"] == "open" and f["tier"] in ("blocker", "must_fix")]
         if open_blockers:
             raise ReviewError("PASS with open blocker/must_fix: " + ", ".join(open_blockers))
 
@@ -364,7 +366,7 @@ def make_verdict(args) -> tuple[dict, Path, str]:
     repo = repo_root(args.repo)
     packet_path = Path(args.packet).resolve()
     packet = read_json(packet_path)
-    packet_hash = sha256(canonical_json(packet))
+    packet_digest = packet_hash(packet)
     if packet.get("schema") != PACKET_SCHEMA or packet.get("project") != PROJECT:
         raise ReviewError("not an argus review-packet/2 packet: %s" % packet_path)
     if args.verdict == "PASS" and packet.get("worktree") == "provisional":
@@ -375,7 +377,7 @@ def make_verdict(args) -> tuple[dict, Path, str]:
     verdict = {
         "schema": VERDICT_SCHEMA,
         "task_id": packet["task_id"],
-        "packet_hash": packet_hash,
+        "packet_hash": packet_digest,
         "diff_sha256": packet["diff_sha256"],
         "base_tree": packet["base_tree"],
         "head_sha": packet["head_sha"],
@@ -403,7 +405,7 @@ def make_verdict(args) -> tuple[dict, Path, str]:
         "schema": LEDGER_SCHEMA,
         "project": PROJECT,
         "task_id": packet["task_id"],
-        "packet_hash": packet_hash,
+        "packet_hash": packet_digest,
         "packet_path": str(packet_path),
         "verdict_path": str(out),
         "diff_sha256": packet["diff_sha256"],
@@ -464,6 +466,51 @@ def read_ledger(repo: Path) -> list[dict]:
     return entries
 
 
+def verify_files(packet_path: Path, verdict_path: Path) -> tuple[bool, str]:
+    """Check one packet/verdict pair without a repository or the ledger.
+
+    This is the cross-project conformance interface: `verify --packet --verdict`.
+    It accepts any project, validates the self-hash and the verdict binding, and
+    enforces the two content rules a file check can decide.
+    """
+    packet = read_json(packet_path)
+    verdict = read_json(verdict_path)
+    if packet.get("schema") != PACKET_SCHEMA:
+        return False, "not a review-packet/2 packet"
+    if verdict.get("schema") != VERDICT_SCHEMA:
+        return False, "not a review-verdict/2 verdict"
+    digest = packet_hash(packet)
+    if packet.get("packet_hash") != digest:
+        return False, "packet hash mismatch; the packet was edited after it was frozen"
+    if verdict.get("packet_hash") != digest:
+        return False, "verdict binds to a different packet"
+    if verdict.get("task_id") != packet.get("task_id"):
+        return False, "task_id mismatch"
+    if verdict.get("review_kind") != packet.get("review_kind"):
+        return False, "review_kind mismatch"
+    for key in ("diff_sha256", "base_tree", "head_sha"):
+        if verdict.get(key) != packet.get(key):
+            return False, "%s mismatch" % key
+    value = verdict.get("verdict")
+    if value not in VERDICTS:
+        return False, "unknown verdict %r" % value
+    if value == "PASS" and packet.get("worktree") == "provisional":
+        return False, "a provisional packet cannot PASS"
+    findings = verdict.get("findings") or []
+    if not isinstance(findings, list):
+        return False, "findings must be a list"
+    for finding in findings:
+        if not isinstance(finding, dict):
+            return False, "each finding must be an object"
+        if finding.get("status") == "fixed" and not (finding.get("fail_first_commit") or finding.get("fixed_evidence")):
+            return False, "finding %s: fixed without fail-first evidence" % finding.get("id")
+    if value == "PASS" and any(
+        f.get("status") == "open" and f.get("tier") in ("blocker", "must_fix") for f in findings
+    ):
+        return False, "PASS with an open blocker or must_fix"
+    return True, "packet and verdict agree"
+
+
 def verify_head(repo: Path, base: str, head: str) -> tuple[bool, str]:
     merge_base = git(repo, "merge-base", base, head)
     head_sha = git(repo, "rev-parse", head)
@@ -483,6 +530,8 @@ def verify_head(repo: Path, base: str, head: str) -> tuple[bool, str]:
         if not packet_path.is_file() or not verdict_path.is_file():
             continue
         packet = read_json(packet_path)
+        if packet.get("packet_hash") != packet_hash(packet):
+            continue
         if packet.get("worktree") == "provisional":
             continue
         if packet.get("head_sha") != head_sha or packet.get("diff_sha256") != diff_sha:
@@ -495,8 +544,7 @@ def verify_head(repo: Path, base: str, head: str) -> tuple[bool, str]:
         if verdict.get("verdict") != "PASS":
             continue
         if any(
-            f.get("status") == "open" and f.get("tier") in ("blocker", "must_fix")
-            for f in verdict.get("findings", [])
+            f.get("status") == "open" and f.get("tier") in ("blocker", "must_fix") for f in verdict.get("findings", [])
         ):
             continue
         return True, "review PASS: %s (%s/%s)" % (
@@ -569,6 +617,8 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--repo", default=".")
     verify.add_argument("--base", default="origin/main")
     verify.add_argument("--head", default="HEAD")
+    verify.add_argument("--packet", help="file-level check with --verdict")
+    verify.add_argument("--verdict", help="file-level check with --packet")
 
     check = sub.add_parser("check-push", help="classify a push and verify when required")
     check.add_argument("--repo", default=".")
@@ -587,6 +637,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "verify" and (args.packet or args.verdict):
+            if not (args.packet and args.verdict):
+                raise ReviewError("--packet and --verdict go together")
+            ok, message = verify_files(Path(args.packet), Path(args.verdict))
+            print(message, file=sys.stdout if ok else sys.stderr)
+            return 0 if ok else 1
         repo = repo_root(args.repo)
         if args.command == "packet":
             packet, out, digest = make_packet(args)

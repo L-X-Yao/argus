@@ -8,13 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from scripts.review_packet import canonical_json, main, sha256
+from scripts.review_packet import main, packet_hash
 
 
 def git(repo: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", *args], cwd=str(repo), check=True, capture_output=True, text=True
-    ).stdout.strip()
+    return subprocess.run(["git", *args], cwd=str(repo), check=True, capture_output=True, text=True).stdout.strip()
 
 
 @pytest.fixture
@@ -62,7 +60,7 @@ def packet(repo: Path, task: str = "argus-2026-12-07-test") -> tuple[str, Path]:
     )
     path = next((repo / ".git" / "review" / "packets").glob("*.json"))
     data = json.loads(path.read_text(encoding="utf-8"))
-    return sha256(canonical_json(data)), path
+    return packet_hash(data), path
 
 
 def findings_file(repo: Path, findings=()) -> Path:
@@ -94,7 +92,8 @@ def verdict(repo: Path, packet_path: Path, found: Path, value: str = "PASS") -> 
 def test_packet_is_canonical_and_clean(repo):
     digest, path = packet(repo)
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert sha256(canonical_json(data)) == digest
+    assert packet_hash(data) == digest
+    assert data["packet_hash"] == digest
     assert data["schema"] == "review-packet/2"
     assert data["project"] == "argus"
     assert data["worktree"] == "clean"
@@ -138,6 +137,32 @@ def test_no_data_verdict_does_not_verify(repo):
     assert main(["verify", "--repo", str(repo), "--base", "main", "--head", "HEAD"]) == 1
 
 
+def test_file_verify_checks_the_binding(repo):
+    commit(repo, "fix: a thing", "src/a.py", "x = 1\n")
+    _, path = packet(repo)
+    found = findings_file(
+        repo,
+        [
+            {
+                "id": "M1",
+                "tier": "must_fix",
+                "severity": "high",
+                "file": "src/a.py",
+                "line": 1,
+                "evidence": "needs a regression test",
+                "status": "open",
+            }
+        ],
+    )
+    assert verdict(repo, path, found, "WARN") == 0
+    verdict_path = next((repo / ".git" / "review" / "verdicts").rglob("*.json"))
+    assert main(["verify", "--packet", str(path), "--verdict", str(verdict_path)]) == 0
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["head_sha"] = "0" * 40
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["verify", "--packet", str(path), "--verdict", str(verdict_path)]) == 1
+
+
 def test_fixed_findings_need_a_fail_first_commit(repo):
     first = commit(repo, "fix: a thing", "src/a.py", "x = 1\n")
     _, path = packet(repo)
@@ -155,6 +180,8 @@ def test_fixed_findings_need_a_fail_first_commit(repo):
     found = findings_file(repo, [{**base, "fail_first_commit": "0" * 40}])
     assert verdict(repo, path, found) == 2
     found = findings_file(repo, [{**base, "fail_first_commit": first}])
+    assert verdict(repo, path, found) == 0
+    found = findings_file(repo, [{**base, "fixed_evidence": "regression run 2026-12-07"}])
     assert verdict(repo, path, found) == 0
 
 
@@ -181,13 +208,9 @@ def test_secret_like_content_refuses_the_packet(repo):
 def test_check_push_requires_fix_or_fc_paths(repo):
     base = git(repo, "rev-parse", "main")
     docs_head = commit(repo, "docs: something", "docs/x.md", "x\n")
-    assert (
-        main(["check-push", "--repo", str(repo), "--base", base, "--head", docs_head]) == 0
-    )
+    assert main(["check-push", "--repo", str(repo), "--base", base, "--head", docs_head]) == 0
     fix_head = commit(repo, "fix: a thing", "src/a.py", "x = 1\n")
-    assert (
-        main(["check-push", "--repo", str(repo), "--base", base, "--head", fix_head]) == 1
-    )
+    assert main(["check-push", "--repo", str(repo), "--base", base, "--head", fix_head]) == 1
     fc_head = commit(repo, "feat: change commands", "backend/commands/x.py", "x = 1\n")
     assert main(["check-push", "--repo", str(repo), "--base", base, "--head", fc_head]) == 1
     _, path = packet(repo, task="argus-2026-12-07-push")
