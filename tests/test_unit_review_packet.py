@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.review_packet import main, packet_hash
+from scripts.review_packet import main, packet_hash, verify_head
 
 
 def git(repo: Path, *args: str) -> str:
@@ -58,13 +58,15 @@ def packet(repo: Path, task: str = "argus-2026-12-07-test") -> tuple[str, Path]:
         )
         == 0
     )
-    path = next((repo / ".git" / "review" / "packets").glob("*.json"))
+    path = repo / ".git" / "review" / "packets" / (task + ".json")
     data = json.loads(path.read_text(encoding="utf-8"))
     return packet_hash(data), path
 
 
 def findings_file(repo: Path, findings=()) -> Path:
-    path = repo / "findings.json"
+    # Outside the repository: an untracked findings file would make the next
+    # packet provisional.
+    path = repo.parent / "findings.json"
     path.write_text(json.dumps({"findings": list(findings)}), encoding="utf-8")
     return path
 
@@ -253,3 +255,79 @@ def test_ledger_is_private(repo):
     assert verdict(repo, path, found) == 0
     ledger = repo / ".git" / "review-ledger.jsonl"
     assert stat.S_IMODE(os.stat(ledger).st_mode) == 0o600
+
+
+def test_verdict_refuses_a_tampered_packet(repo):
+    commit(repo, "fix: a thing", "src/a.py", "x = 1\n")
+    _, path = packet(repo)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["head_sha"] = "0" * 40
+    path.write_text(json.dumps(data), encoding="utf-8")
+    found = findings_file(repo)
+    assert verdict(repo, path, found) == 2
+
+
+def test_file_verify_rejects_malformed_findings_and_truthy_evidence(repo):
+    commit(repo, "fix: a thing", "src/a.py", "x = 1\n")
+    _, path = packet(repo)
+    found = findings_file(
+        repo,
+        [
+            {
+                "id": "M1",
+                "tier": "suggestion",
+                "severity": "low",
+                "file": "src/a.py",
+                "line": 1,
+                "evidence": "x",
+                "status": "open",
+            }
+        ],
+    )
+    assert verdict(repo, path, found, "WARN") == 0
+    verdict_path = next((repo / ".git" / "review" / "verdicts").rglob("*.json"))
+    data = json.loads(verdict_path.read_text(encoding="utf-8"))
+    data["findings"] = [{"status": "open", "tier": "must-fix"}]
+    verdict_path.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["verify", "--packet", str(path), "--verdict", str(verdict_path)]) == 1
+    data["findings"] = {}
+    verdict_path.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["verify", "--packet", str(path), "--verdict", str(verdict_path)]) == 1
+    data["findings"] = [
+        {
+            "id": "M1",
+            "tier": "must_fix",
+            "severity": "high",
+            "file": "src/a.py",
+            "line": 1,
+            "evidence": "x",
+            "status": "fixed",
+            "fixed_evidence": True,
+        }
+    ]
+    verdict_path.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["verify", "--packet", str(path), "--verdict", str(verdict_path)]) == 1
+    bad = repo / "bad-json.json"
+    bad.write_text("{", encoding="utf-8")
+    assert main(["verify", "--packet", str(bad), "--verdict", str(verdict_path)]) == 1
+
+
+def test_verify_head_rejects_a_swapped_verdict(repo):
+    head_a = commit(repo, "fix: a thing", "src/a.py", "x = 1\n")
+    _, packet_a = packet(repo, task="argus-2026-12-07-a")
+    found = findings_file(repo)
+    assert verdict(repo, packet_a, found) == 0
+    commit(repo, "fix: another thing", "src/b.py", "y = 2\n")
+    _, packet_b = packet(repo, task="argus-2026-12-07-b")
+    assert verdict(repo, packet_b, found) == 0
+    verdict_b = next((repo / ".git" / "review" / "verdicts" / "argus-2026-12-07-b").glob("*.json"))
+    ledger = repo / ".git" / "review-ledger.jsonl"
+    entries = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
+    for entry in entries:
+        if entry.get("task_id") == "argus-2026-12-07-a":
+            entry["verdict_path"] = str(verdict_b)
+    ledger.write_text(
+        "".join(json.dumps(entry, sort_keys=True, separators=(",", ":")) + "\n" for entry in entries),
+        encoding="utf-8",
+    )
+    assert verify_head(repo, "main", head_a)[0] is False
