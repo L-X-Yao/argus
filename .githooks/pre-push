@@ -6,6 +6,30 @@ set -eo pipefail
 # Git runs hooks in a non-login shell, which may not have nvm loaded.
 command -v npx >/dev/null || { [ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh"; }
 
+# Review gate: a push to main that contains a fix or an FC-coupled change needs
+# a PASS verdict bound to the pushed head. Docs, CI, test and chore pushes pass.
+# See docs/REVIEW_PACKETS.md.
+echo "[pre-push] review verdict..."
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = "refs/heads/main" ] || continue
+  case "$local_sha" in
+    *[!0]*) ;;
+    *) continue ;;
+  esac
+  if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+    _base=$(git merge-base origin/main "$local_sha" 2>/dev/null || true)
+  else
+    _base=$remote_sha
+  fi
+  if [ -z "$_base" ]; then
+    echo "ERROR: cannot resolve the push base; fetch and retry" >&2
+    exit 1
+  fi
+  python scripts/review_packet.py check-push \
+    --repo "$(git rev-parse --show-toplevel)" \
+    --base "$_base" --head "$local_sha" || exit 1
+done
+
 echo "[pre-push] vitest..."
 npx vitest run --bail 1 --reporter=dot
 
