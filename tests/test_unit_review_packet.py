@@ -256,7 +256,9 @@ def test_ledger_is_private(repo):
     found = findings_file(repo)
     assert verdict(repo, path, found) == 0
     ledger = repo / ".git" / "review-ledger.jsonl"
-    assert stat.S_IMODE(os.stat(ledger).st_mode) == 0o600
+    if os.name != "nt":
+        # Windows has no POSIX mode bits; the file inherits the directory ACL.
+        assert stat.S_IMODE(os.stat(ledger).st_mode) == 0o600
 
 
 def test_verdict_refuses_a_tampered_packet(repo):
