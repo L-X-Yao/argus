@@ -321,27 +321,42 @@ def load_findings(path: str | Path) -> tuple[list[dict], int, int]:
     return findings, false_positives, rework
 
 
+def finding_error(finding) -> str | None:
+    if not isinstance(finding, dict):
+        return "each finding must be an object"
+    for key in ("id", "tier", "severity", "status"):
+        value = finding.get(key)
+        if not isinstance(value, str) or not value:
+            return "finding %r lacks a string %s" % (finding.get("id"), key)
+    if finding["tier"] not in TIERS:
+        return "finding %s: unknown tier %r" % (finding["id"], finding["tier"])
+    if finding["severity"] not in SEVERITIES:
+        return "finding %s: unknown severity %r" % (finding["id"], finding["severity"])
+    if finding["status"] not in STATUSES:
+        return "finding %s: unknown status %r" % (finding["id"], finding["status"])
+    has_location = isinstance(finding.get("file"), str) and finding.get("line") is not None
+    has_evidence = isinstance(finding.get("evidence"), str) and finding.get("evidence")
+    if not has_location and not has_evidence:
+        return "finding %s needs file:line or evidence" % finding["id"]
+    if finding["status"] == "fixed":
+        commit = finding.get("fail_first_commit")
+        evidence = finding.get("fixed_evidence")
+        has_commit = isinstance(commit, str) and bool(commit)
+        has_fixed_evidence = isinstance(evidence, str) and bool(evidence)
+        if not has_commit and not has_fixed_evidence:
+            return "finding %s: fixed needs fail_first_commit or fixed_evidence" % finding["id"]
+    return None
+
+
 def validate_findings(repo: Path, findings: list[dict], verdict: str) -> None:
     for finding in findings:
-        if not isinstance(finding, dict):
-            raise ReviewError("each finding must be an object")
-        missing = [key for key in ("id", "tier", "severity", "status") if not finding.get(key)]
-        if missing:
-            raise ReviewError("finding %r lacks %s" % (finding.get("id"), ", ".join(missing)))
-        if finding["tier"] not in TIERS:
-            raise ReviewError("finding %s: unknown tier %r" % (finding["id"], finding["tier"]))
-        if finding["severity"] not in SEVERITIES:
-            raise ReviewError("finding %s: unknown severity %r" % (finding["id"], finding["severity"]))
-        if finding["status"] not in STATUSES:
-            raise ReviewError("finding %s: unknown status %r" % (finding["id"], finding["status"]))
-        if not (finding.get("file") and finding.get("line")) and not finding.get("evidence"):
-            raise ReviewError("finding %s needs file:line or evidence" % finding["id"])
+        error = finding_error(finding)
+        if error:
+            raise ReviewError(error)
         if finding["status"] == "fixed":
             commit = finding.get("fail_first_commit")
-            if not commit and not finding.get("fixed_evidence"):
-                raise ReviewError("finding %s: fixed needs fail_first_commit or fixed_evidence" % finding["id"])
-            if commit:
-                exists = _run(repo, "cat-file", "-e", str(commit) + "^{commit}", check=False)
+            if isinstance(commit, str) and commit:
+                exists = _run(repo, "cat-file", "-e", commit + "^{commit}", check=False)
                 if exists.returncode != 0:
                     raise ReviewError("finding %s: fail_first_commit %s not in this repo" % (finding["id"], commit))
     if verdict == "PASS":
@@ -369,6 +384,8 @@ def make_verdict(args) -> tuple[dict, Path, str]:
     packet_digest = packet_hash(packet)
     if packet.get("schema") != PACKET_SCHEMA or packet.get("project") != PROJECT:
         raise ReviewError("not an argus review-packet/2 packet: %s" % packet_path)
+    if packet.get("packet_hash") != packet_digest:
+        raise ReviewError("packet hash mismatch; the packet was edited after it was frozen")
     if args.verdict == "PASS" and packet.get("worktree") == "provisional":
         raise ReviewError("a provisional packet cannot PASS; commit the worktree first")
     findings, false_positives, rework = load_findings(args.findings)
@@ -473,8 +490,11 @@ def verify_files(packet_path: Path, verdict_path: Path) -> tuple[bool, str]:
     It accepts any project, validates the self-hash and the verdict binding, and
     enforces the two content rules a file check can decide.
     """
-    packet = read_json(packet_path)
-    verdict = read_json(verdict_path)
+    try:
+        packet = read_json(packet_path)
+        verdict = read_json(verdict_path)
+    except (OSError, json.JSONDecodeError) as exc:
+        return False, "cannot read the packet or verdict: %s" % exc
     if packet.get("schema") != PACKET_SCHEMA:
         return False, "not a review-packet/2 packet"
     if verdict.get("schema") != VERDICT_SCHEMA:
@@ -496,17 +516,14 @@ def verify_files(packet_path: Path, verdict_path: Path) -> tuple[bool, str]:
         return False, "unknown verdict %r" % value
     if value == "PASS" and packet.get("worktree") == "provisional":
         return False, "a provisional packet cannot PASS"
-    findings = verdict.get("findings") or []
+    findings = verdict.get("findings")
     if not isinstance(findings, list):
         return False, "findings must be a list"
     for finding in findings:
-        if not isinstance(finding, dict):
-            return False, "each finding must be an object"
-        if finding.get("status") == "fixed" and not (finding.get("fail_first_commit") or finding.get("fixed_evidence")):
-            return False, "finding %s: fixed without fail-first evidence" % finding.get("id")
-    if value == "PASS" and any(
-        f.get("status") == "open" and f.get("tier") in ("blocker", "must_fix") for f in findings
-    ):
+        error = finding_error(finding)
+        if error:
+            return False, error
+    if value == "PASS" and any(f["status"] == "open" and f["tier"] in ("blocker", "must_fix") for f in findings):
         return False, "PASS with an open blocker or must_fix"
     return True, "packet and verdict agree"
 
@@ -529,23 +546,43 @@ def verify_head(repo: Path, base: str, head: str) -> tuple[bool, str]:
         verdict_path = Path(entry.get("verdict_path", ""))
         if not packet_path.is_file() or not verdict_path.is_file():
             continue
-        packet = read_json(packet_path)
-        if packet.get("packet_hash") != packet_hash(packet):
+        try:
+            packet = read_json(packet_path)
+            verdict = read_json(verdict_path)
+        except (OSError, json.JSONDecodeError):
+            continue
+        digest = packet_hash(packet)
+        if packet.get("packet_hash") != digest or entry.get("packet_hash") != digest:
             continue
         if packet.get("worktree") == "provisional":
             continue
-        if packet.get("head_sha") != head_sha or packet.get("diff_sha256") != diff_sha:
+        if (
+            packet.get("head_sha") != head_sha
+            or packet.get("diff_sha256") != diff_sha
+            or packet.get("base_tree") != base_tree
+        ):
             continue
         gate = packet.get("gate") or {}
         expires_at = gate.get("expires_at")
         if gate.get("result") == "PASS" and expires_at and int(expires_at) < int(time.time()):
             continue
-        verdict = read_json(verdict_path)
+        if verdict.get("packet_hash") != digest:
+            continue
+        if verdict.get("task_id") != packet.get("task_id"):
+            continue
+        if (
+            verdict.get("diff_sha256") != diff_sha
+            or verdict.get("head_sha") != head_sha
+            or verdict.get("base_tree") != base_tree
+            or verdict.get("review_kind") != "code"
+        ):
+            continue
         if verdict.get("verdict") != "PASS":
             continue
-        if any(
-            f.get("status") == "open" and f.get("tier") in ("blocker", "must_fix") for f in verdict.get("findings", [])
-        ):
+        findings = verdict.get("findings")
+        if not isinstance(findings, list):
+            continue
+        if any(f.get("status") == "open" and f.get("tier") in ("blocker", "must_fix") for f in findings):
             continue
         return True, "review PASS: %s (%s/%s)" % (
             entry.get("task_id"),
