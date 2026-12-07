@@ -61,8 +61,13 @@ A verdict carries `task_id`, `packet_hash`, `diff_sha256`, `base_tree`,
 A finding needs `file` and `line`, or an exact reproduction or commit, plus
 `tier` (blocker, must_fix, suggestion), `severity` (high, medium, low) and
 `status` (open, fixed, declined). A `fixed` finding needs a `fail_first_commit`
-that exists in the repository. A PASS with an open blocker or must_fix is
-refused. `NO_DATA` and `STALE` are never PASS.
+that exists in the repository, or equivalent `fixed_evidence`. A PASS with an
+open blocker or must_fix is refused. `NO_DATA` and `STALE` are never PASS.
+
+The packet embeds `packet_hash`, the SHA-256 of its canonical JSON without that
+field; a verdict binds to it. `verify --packet <packet> --verdict <verdict>`
+checks that pair without a repository or the ledger, and is the interface the
+cross-project conformance suite uses.
 
 ## Ledger and files
 
