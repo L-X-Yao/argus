@@ -106,6 +106,16 @@ Bug fixes and FC-facing changes get a second read before release, from a person 
 
 A security fix names every entry point it guards: an HTTP route, the websocket handshake, a websocket message, a timer or thread, and the other link. One test per entry point. A middleware runs for HTTP only.
 
+A bug fix or an FC-coupled change is reviewed as a packet bound to the exact commit that will be pushed. The writer commits on a branch, the integrator merges it into `main` locally, and the reviewer writes a verdict against the merge commit. The push is refused without a PASS:
+
+```bash
+python scripts/review_packet.py packet --task-id argus-2026-12-07-topic --base origin/main --brief <brief>
+python scripts/review_packet.py verdict --packet <packet.json> --verdict PASS --model step-5 --session argus-step --findings <findings.json>
+python scripts/review_packet.py verify --repo . --base origin/main --head HEAD
+```
+
+Docs, CI, test and chore commits (Dependabot included) need no packet. A dirty worktree gives a provisional packet, and a provisional packet cannot PASS. [docs/REVIEW_PACKETS.md](docs/REVIEW_PACKETS.md) has the schema, the exemptions and the bypass rule.
+
 ## Several Sessions at Once
 
 More than one AI session can work on this repository at the same time. Each follows the rules above, and these:
