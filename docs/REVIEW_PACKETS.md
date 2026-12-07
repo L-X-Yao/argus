@@ -101,9 +101,14 @@ a different diff needs a new packet.
 
 ## Limits of this version
 
-- Hunk-level inheritance, corpus versions and automatic gate expiry are not
-  implemented. A gate expires only when a packet carries `gate.result=PASS` and
-  an `expires_at`.
+- Hunk-level inheritance is not implemented; a changed diff needs a new packet.
+- Superseding a frozen packet (`--supersede`) is not implemented; close the
+  review and open a new packet.
+- Automatic gate expiry and the 7-day gate window are not implemented. A gate
+  expires only when a packet carries `gate.result=PASS` and an `expires_at`.
+- `verify_head` does not check the packet schema yet (finding L4); the
+  file-level verify does. It takes a tampered packet plus a recomputed ledger
+  entry to matter. The fix rides the next code batch.
 - GitHub-side squash merges, Dependabot included, do not run the local hook and
   are exempt by class. Code changes go through the local packet flow, not a
   GitHub merge.
