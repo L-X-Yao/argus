@@ -113,6 +113,50 @@ def packet_hash(packet: dict) -> str:
     return sha256(canonical_json(body))
 
 
+PACKET_REQUIRED = (
+    "project",
+    "task_id",
+    "review_kind",
+    "merge_base",
+    "base_tree",
+    "head_sha",
+    "diff_sha256",
+    "packet_hash",
+    "worktree",
+)
+VERDICT_REQUIRED = (
+    "task_id",
+    "packet_hash",
+    "diff_sha256",
+    "base_tree",
+    "head_sha",
+    "model",
+    "session",
+    "review_kind",
+    "verdict",
+)
+
+
+def required_error(obj: dict, fields: tuple, label: str) -> str | None:
+    missing = [name for name in fields if not isinstance(obj.get(name), str) or not obj.get(name)]
+    if missing:
+        return "%s lacks %s" % (label, ", ".join(missing))
+    return None
+
+
+def packet_required_error(packet: dict) -> str | None:
+    error = required_error(packet, PACKET_REQUIRED, "packet")
+    if error:
+        return error
+    if packet["review_kind"] not in ("code", "evidence"):
+        return "packet review_kind %r is not code or evidence" % packet["review_kind"]
+    return None
+
+
+def verdict_required_error(verdict: dict) -> str | None:
+    return required_error(verdict, VERDICT_REQUIRED, "verdict")
+
+
 def file_sha(path: Path) -> str:
     return sha256(path.read_bytes())
 
@@ -339,7 +383,7 @@ def finding_error(finding) -> str | None:
         return "finding %s: unknown status %r" % (finding["id"], finding["status"])
     file = finding.get("file")
     line = finding.get("line")
-    has_location = isinstance(file, str) and bool(file) and isinstance(line, int) and line > 0
+    has_location = isinstance(file, str) and bool(file) and type(line) is int and line > 0
     has_evidence = isinstance(finding.get("evidence"), str) and bool(finding.get("evidence"))
     if file is not None or line is not None:
         if not has_location:
@@ -398,6 +442,9 @@ def make_verdict(args) -> tuple[dict, Path, str]:
         raise ReviewError("not an argus review-packet/2 packet: %s" % packet_path)
     if packet.get("packet_hash") != packet_digest:
         raise ReviewError("packet hash mismatch; the packet was edited after it was frozen")
+    error = packet_required_error(packet)
+    if error:
+        raise ReviewError(error)
     if args.verdict == "PASS" and packet.get("worktree") == "provisional":
         raise ReviewError("a provisional packet cannot PASS; commit the worktree first")
     findings, false_positives, rework = load_findings(args.findings)
@@ -515,6 +562,12 @@ def verify_files(packet_path: Path, verdict_path: Path) -> tuple[bool, str]:
         return False, "not a review-packet/2 packet"
     if verdict.get("schema") != VERDICT_SCHEMA:
         return False, "not a review-verdict/2 verdict"
+    error = packet_required_error(packet)
+    if error:
+        return False, error
+    error = verdict_required_error(verdict)
+    if error:
+        return False, error
     digest = packet_hash(packet)
     if packet.get("packet_hash") != digest:
         return False, "packet hash mismatch; the packet was edited after it was frozen"
@@ -568,6 +621,10 @@ def verify_head(repo: Path, base: str, head: str) -> tuple[bool, str]:
         except ReviewError:
             continue
         if not isinstance(packet, dict) or not isinstance(verdict, dict):
+            continue
+        if verdict.get("schema") != VERDICT_SCHEMA:
+            continue
+        if packet_required_error(packet) or verdict_required_error(verdict):
             continue
         digest = packet_hash(packet)
         if packet.get("packet_hash") != digest or entry.get("packet_hash") != digest:

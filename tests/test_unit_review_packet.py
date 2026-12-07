@@ -330,6 +330,18 @@ def test_file_verify_rejects_malformed_findings_and_truthy_evidence(repo):
     ]
     verdict_path.write_text(json.dumps(data), encoding="utf-8")
     assert main(["verify", "--packet", str(path), "--verdict", str(verdict_path)]) == 1
+    data["findings"] = [
+        {
+            "id": "M1",
+            "tier": "suggestion",
+            "severity": "low",
+            "file": "src/a.py",
+            "line": True,
+            "status": "open",
+        }
+    ]
+    verdict_path.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["verify", "--packet", str(path), "--verdict", str(verdict_path)]) == 1
 
 
 def test_verify_head_rejects_a_swapped_verdict(repo):
@@ -369,5 +381,38 @@ def test_verify_head_rejects_malformed_findings(repo):
     verdict_path = next((repo / ".git" / "review" / "verdicts").rglob("*.json"))
     data = json.loads(verdict_path.read_text(encoding="utf-8"))
     data["findings"] = [{"status": "open", "tier": "must-fix"}]
+    verdict_path.write_text(json.dumps(data), encoding="utf-8")
+    assert verify_head(repo, "main", head)[0] is False
+
+
+def test_file_verify_rejects_a_minimal_pair(repo):
+    minimal = {
+        "schema": "review-packet/2",
+        "project": "argus",
+        "worktree": "clean",
+    }
+    digest = packet_hash(minimal)
+    minimal["packet_hash"] = digest
+    packet_path = repo / "minimal-packet.json"
+    packet_path.write_text(json.dumps(minimal), encoding="utf-8")
+    verdict = {
+        "schema": "review-verdict/2",
+        "packet_hash": digest,
+        "findings": [],
+        "verdict": "WARN",
+    }
+    verdict_path = repo / "minimal-verdict.json"
+    verdict_path.write_text(json.dumps(verdict), encoding="utf-8")
+    assert main(["verify", "--packet", str(packet_path), "--verdict", str(verdict_path)]) == 1
+
+
+def test_verify_head_rejects_a_verdict_schema_mismatch(repo):
+    head = commit(repo, "fix: a thing", "src/a.py", "x = 1\n")
+    _, path = packet(repo)
+    found = findings_file(repo)
+    assert verdict(repo, path, found) == 0
+    verdict_path = next((repo / ".git" / "review" / "verdicts").rglob("*.json"))
+    data = json.loads(verdict_path.read_text(encoding="utf-8"))
+    data["schema"] = "review-verdict/1"
     verdict_path.write_text(json.dumps(data), encoding="utf-8")
     assert verify_head(repo, "main", head)[0] is False
