@@ -118,7 +118,10 @@ def file_sha(path: Path) -> str:
 
 
 def read_json(path: str | Path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ReviewError("cannot read %s: %s" % (path, exc)) from exc
 
 
 def utc_now() -> str:
@@ -311,7 +314,7 @@ def load_findings(path: str | Path) -> tuple[list[dict], int, int]:
     if isinstance(data, list):
         findings, false_positives, rework = data, 0, 0
     elif isinstance(data, dict):
-        findings = data.get("findings") or []
+        findings = data.get("findings", [])
         false_positives = int(data.get("false_positives", 0))
         rework = int(data.get("rework", 0))
     else:
@@ -334,16 +337,23 @@ def finding_error(finding) -> str | None:
         return "finding %s: unknown severity %r" % (finding["id"], finding["severity"])
     if finding["status"] not in STATUSES:
         return "finding %s: unknown status %r" % (finding["id"], finding["status"])
-    has_location = isinstance(finding.get("file"), str) and finding.get("line") is not None
-    has_evidence = isinstance(finding.get("evidence"), str) and finding.get("evidence")
-    if not has_location and not has_evidence:
+    file = finding.get("file")
+    line = finding.get("line")
+    has_location = isinstance(file, str) and bool(file) and isinstance(line, int) and line > 0
+    has_evidence = isinstance(finding.get("evidence"), str) and bool(finding.get("evidence"))
+    if file is not None or line is not None:
+        if not has_location:
+            return "finding %s: file must be a non-empty string and line a positive integer" % finding["id"]
+    elif not has_evidence:
         return "finding %s needs file:line or evidence" % finding["id"]
     if finding["status"] == "fixed":
         commit = finding.get("fail_first_commit")
-        evidence = finding.get("fixed_evidence")
-        has_commit = isinstance(commit, str) and bool(commit)
-        has_fixed_evidence = isinstance(evidence, str) and bool(evidence)
-        if not has_commit and not has_fixed_evidence:
+        fixed_evidence = finding.get("fixed_evidence")
+        if commit is not None and not (isinstance(commit, str) and commit):
+            return "finding %s: fail_first_commit must be a non-empty string" % finding["id"]
+        if fixed_evidence is not None and not (isinstance(fixed_evidence, str) and fixed_evidence):
+            return "finding %s: fixed_evidence must be a non-empty string" % finding["id"]
+        if not commit and not fixed_evidence:
             return "finding %s: fixed needs fail_first_commit or fixed_evidence" % finding["id"]
     return None
 
@@ -381,6 +391,8 @@ def make_verdict(args) -> tuple[dict, Path, str]:
     repo = repo_root(args.repo)
     packet_path = Path(args.packet).resolve()
     packet = read_json(packet_path)
+    if not isinstance(packet, dict):
+        raise ReviewError("the packet must be a JSON object")
     packet_digest = packet_hash(packet)
     if packet.get("schema") != PACKET_SCHEMA or packet.get("project") != PROJECT:
         raise ReviewError("not an argus review-packet/2 packet: %s" % packet_path)
@@ -493,8 +505,12 @@ def verify_files(packet_path: Path, verdict_path: Path) -> tuple[bool, str]:
     try:
         packet = read_json(packet_path)
         verdict = read_json(verdict_path)
-    except (OSError, json.JSONDecodeError) as exc:
-        return False, "cannot read the packet or verdict: %s" % exc
+    except ReviewError as exc:
+        return False, str(exc)
+    if not isinstance(packet, dict):
+        return False, "the packet must be a JSON object"
+    if not isinstance(verdict, dict):
+        return False, "the verdict must be a JSON object"
     if packet.get("schema") != PACKET_SCHEMA:
         return False, "not a review-packet/2 packet"
     if verdict.get("schema") != VERDICT_SCHEMA:
@@ -549,7 +565,9 @@ def verify_head(repo: Path, base: str, head: str) -> tuple[bool, str]:
         try:
             packet = read_json(packet_path)
             verdict = read_json(verdict_path)
-        except (OSError, json.JSONDecodeError):
+        except ReviewError:
+            continue
+        if not isinstance(packet, dict) or not isinstance(verdict, dict):
             continue
         digest = packet_hash(packet)
         if packet.get("packet_hash") != digest or entry.get("packet_hash") != digest:
@@ -581,6 +599,8 @@ def verify_head(repo: Path, base: str, head: str) -> tuple[bool, str]:
             continue
         findings = verdict.get("findings")
         if not isinstance(findings, list):
+            continue
+        if any(finding_error(f) for f in findings):
             continue
         if any(f.get("status") == "open" and f.get("tier") in ("blocker", "must_fix") for f in findings):
             continue
