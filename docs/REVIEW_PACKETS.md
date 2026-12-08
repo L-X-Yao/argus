@@ -5,8 +5,8 @@ The pre-push hook refuses a push to `main` that contains a `fix:` commit or an
 FC-coupled change unless a PASS verdict exists for the pushed commit. Docs, CI,
 test and chore commits, Dependabot included, stay free.
 
-This is the cross-project review-packet spec v0.3 (`review-packet/2`) on argus
-terms. The tool is `scripts/review_packet.py`; the hook is
+This is the cross-project review-packet spec v1.0 (`review-packet/2`, frozen
+2026-12-08) on argus terms. The tool is `scripts/review_packet.py`; the hook is
 `.githooks/pre-push`; the review rule sits in `CONTRIBUTING.md` under Review.
 
 ## When a packet is needed
